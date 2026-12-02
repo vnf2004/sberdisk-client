@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+tmp/
+cookies.txt
+body.json
+list.json
+downloaded.bundle
