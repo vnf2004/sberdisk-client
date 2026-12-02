@@ -1,28 +1,41 @@
 $ErrorActionPreference = "Stop"
 
-function Test-WinFspInstalled {
-    $paths = @(
-        "${env:ProgramFiles}\WinFsp\bin\winfsp-x64.dll",
-        "${env:ProgramFiles(x86)}\WinFsp\bin\winfsp-x64.dll"
+$requiredMajor = 2
+$requiredMinor = 2
+$msiUrl = "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi"
+
+function Get-WinFspNativeDll {
+    $dirs = @(
+        "${env:ProgramFiles(x86)}\WinFsp\bin",
+        "${env:ProgramFiles}\WinFsp\bin"
     )
-    foreach ($p in $paths) {
-        if (Test-Path $p) { return $true }
+    foreach ($d in $dirs) {
+        $p = Join-Path $d "winfsp-x64.dll"
+        if (Test-Path $p) { return $p }
     }
-    return $false
+    return $null
 }
 
-if (Test-WinFspInstalled) {
-    Write-Output "WinFsp already installed"
+function Test-WinFspCompatible {
+    $dll = Get-WinFspNativeDll
+    if (-not $dll) { return $false }
+    $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($dll)
+    return ($vi.FileMajorPart -eq $requiredMajor) -and ($vi.FileMinorPart -ge $requiredMinor)
+}
+
+if (Test-WinFspCompatible) {
+    Write-Output "WinFsp already compatible ($((Get-WinFspNativeDll)))"
     exit 0
 }
 
-$msiUrl = "https://github.com/winfsp/winfsp/releases/download/v2.0/winfsp-2.0.23075.msi"
-$msiPath = Join-Path $env:TEMP "winfsp-setup.msi"
+$msiPath = Join-Path $env:TEMP "winfsp-2.2.26323.msi"
+Write-Output "Downloading $msiUrl"
 Invoke-WebRequest -Uri $msiUrl -OutFile $msiPath
-$p = Start-Process -FileName "msiexec.exe" -ArgumentList "/i `"$msiPath`" /qn /norestart" -Verb RunAs -Wait -PassThru
-if (-not (Test-WinFspInstalled)) {
-    Write-Error "WinFsp installation failed (exit $($p.ExitCode))"
+Write-Output "Installing WinFsp 2.2..."
+$p = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$msiPath`" /qn /norestart INSTALLLEVEL=1000" -Verb RunAs -Wait -PassThru
+if (-not (Test-WinFspCompatible)) {
+    Write-Error "WinFsp installation failed or still incompatible (exit $($p.ExitCode))"
     exit 1
 }
-Write-Output "WinFsp installed"
+Write-Output "WinFsp 2.2 installed"
 exit 0

@@ -11,6 +11,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.Fs", "SberDisk.Fs\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.App", "SberDisk.App\SberDisk.App.csproj", "{4792AFEA-6D8F-45D4-AEBB-D74F33384914}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.Core.Tests", "SberDisk.Core.Tests\SberDisk.Core.Tests.csproj", "{F91D7D91-C8C7-4E6A-988D-8417A20C55AA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.Fs.Tests", "SberDisk.Fs.Tests\SberDisk.Fs.Tests.csproj", "{DD59E482-72ED-453F-9D9C-05378A58BFBD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +40,13 @@ Global
 		{4792AFEA-6D8F-45D4-AEBB-D74F33384914}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4792AFEA-6D8F-45D4-AEBB-D74F33384914}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{4792AFEA-6D8F-45D4-AEBB-D74F33384914}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F91D7D91-C8C7-4E6A-988D-8417A20C55AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F91D7D91-C8C7-4E6A-988D-8417A20C55AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F91D7D91-C8C7-4E6A-988D-8417A20C55AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F91D7D91-C8C7-4E6A-988D-8417A20C55AA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DD59E482-72ED-453F-9D9C-05378A58BFBD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DD59E482-72ED-453F-9D9C-05378A58BFBD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DD59E482-72ED-453F-9D9C-05378A58BFBD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DD59E482-72ED-453F-9D9C-05378A58BFBD}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -40,9 +40,7 @@ public partial class SettingsWindow : Window
             });
         }
 
-        StatusText.Text = WinFspPresence.IsInstalled()
-            ? $"WinFsp: установлен. Подключений: {_rows.Count}"
-            : "WinFsp: НЕ установлен — диски не будут монтироваться.";
+        StatusText.Text = $"{WinFspPresence.StatusText()} Подключений: {_rows.Count}";
         _controller.UpdateTray();
     }
 

@@ -58,17 +58,27 @@ public sealed class AppController : IDisposable
 
     public async Task StartAsync()
     {
-        if (!WinFspPresence.IsInstalled())
+        if (!WinFspPresence.IsCompatibleVersionInstalled(out var winfspDetail))
         {
             UpdateTray();
-            var result = System.Windows.MessageBox.Show(
-                "Для монтирования дисков требуется WinFsp.\nУстановить сейчас?",
+            var result = MessageBox.Show(
+                (winfspDetail ?? "WinFsp не готов.") +
+                "\n\nУстановить/обновить WinFsp 2.2 сейчас? Потребуются права администратора.",
                 "SberDisk Drive",
-                System.Windows.MessageBoxButton.YesNo,
-                System.Windows.MessageBoxImage.Warning);
-            if (result == System.Windows.MessageBoxResult.Yes)
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (result == MessageBoxResult.Yes)
             {
-                await WinFspInstaller.EnsureInstalledAsync();
+                var ok = await WinFspInstaller.EnsureInstalledAsync();
+                if (!ok)
+                {
+                    MessageBox.Show(
+                        "Не удалось установить совместимый WinFsp.\n" +
+                        "Скачайте вручную: " + (WinFspPresence.FindInstallerHint() ?? ""),
+                        "SberDisk Drive",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
             }
         }
 

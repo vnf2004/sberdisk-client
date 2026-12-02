@@ -34,7 +34,7 @@ internal sealed class SberDiskFileSystem : FileSystemBase
         host.CaseSensitiveSearch = false;
         host.CasePreservedNames = true;
         host.UnicodeOnDisk = true;
-        host.PersistentAcls = false;
+        host.PersistentAcls = true;
         host.PostCleanupWhenModifiedOnly = true;
         host.FlushAndPurgeOnCleanup = true;
         host.VolumeCreationTime = (ulong)DateTime.UtcNow.ToFileTimeUtc();
@@ -73,13 +73,24 @@ internal sealed class SberDiskFileSystem : FileSystemBase
                 fileAttributes |= (uint)IoFileAttributes.ReadOnly;
             }
 
-            securityDescriptor = GetDefaultSecurity();
+            // WinFsp passes null when it only wants attributes — do not invent an SD then.
+            if (securityDescriptor is not null)
+            {
+                securityDescriptor = DefaultSecurityDescriptor;
+            }
+
             return STATUS_SUCCESS;
         }
         catch
         {
             return STATUS_OBJECT_NAME_NOT_FOUND;
         }
+    }
+
+    public override int GetSecurity(object fileNode, object fileDesc, ref byte[] securityDescriptor)
+    {
+        securityDescriptor = DefaultSecurityDescriptor;
+        return STATUS_SUCCESS;
     }
 
     public override int Open(
@@ -559,9 +570,11 @@ internal sealed class SberDiskFileSystem : FileSystemBase
         return p == "/" ? "/" : p;
     }
 
-    private static byte[] GetDefaultSecurity()
+    private static readonly byte[] DefaultSecurityDescriptor = CreateDefaultSecurity();
+
+    private static byte[] CreateDefaultSecurity()
     {
-        // World RWXD for simplicity; ReadOnly enforced via attributes/API.
+        // World FA; ReadOnly enforced via attributes/API, not ACL.
         var sd = new RawSecurityDescriptor("O:BAG:BAD:P(A;;FA;;;WD)");
         var bytes = new byte[sd.BinaryLength];
         sd.GetBinaryForm(bytes, 0);

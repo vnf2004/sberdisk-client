@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Fsp;
 using SberDisk.Core.Api;
 using SberDisk.Core.Storage;
@@ -46,16 +47,12 @@ public sealed class MountManager : IDisposable
 
     public async Task MountAsync(ConnectionRecord connection, string? password, CancellationToken ct = default)
     {
-        if (!WinFspPresence.IsInstalled())
-        {
-            SetStatus(connection, false, "WinFsp не установлен.");
-            return;
-        }
-
         SberDiskShareClient? client = null;
         FileSystemHost? host = null;
         try
         {
+            WinFspNative.EnsureReady();
+
             Unmount(connection.Id, raiseEvent: false);
 
             var letter = ConnectionStore.NormalizeLetter(connection.DriveLetter);
@@ -69,15 +66,24 @@ public sealed class MountManager : IDisposable
             connection.ReadOnly = readOnly;
             connection.DisplayName = meta.Name;
 
-            var fs = new SberDiskFileSystem(client, readOnly, meta.Name ?? "SberDisk");
-            host = new FileSystemHost(fs);
+            var volumeName = string.IsNullOrWhiteSpace(meta.Name) ? "SberDisk" : meta.Name!;
+            var fs = new SberDiskFileSystem(client, readOnly, volumeName);
+            // Mount as a normal drive letter (no UNC Prefix).
+            // Network Prefix (\\SberDisk\...) makes Explorer show "location unavailable"
+            // unless the WinFsp network provider is fully configured.
+            host = new FileSystemHost(fs)
+            {
+                FileSystemName = "SberDisk"
+            };
             var mountPoint = letter + ":";
-            var result = host.Mount(mountPoint);
+            var result = host.Mount(mountPoint, null, false, 0);
             if (result < 0)
             {
                 throw new InvalidOperationException(
-                    $"Не удалось смонтировать {mountPoint} (код {result}). Возможно, буква занята.");
+                    $"Не удалось смонтировать {mountPoint} (код 0x{result:X8}). Возможно, буква занята.");
             }
+
+            NotifyExplorerDriveChanged();
 
             lock (_gate)
             {
@@ -92,7 +98,7 @@ public sealed class MountManager : IDisposable
         {
             host?.Dispose();
             client?.Dispose();
-            SetStatus(connection, false, ex.Message);
+            SetStatus(connection, false, WinFspNative.FlattenException(ex));
         }
     }
 
@@ -111,12 +117,29 @@ public sealed class MountManager : IDisposable
             try { existing.Host.Unmount(); } catch { /* ignore */ }
             try { existing.Host.Dispose(); } catch { /* ignore */ }
             try { existing.Client.Dispose(); } catch { /* ignore */ }
+            NotifyExplorerDriveChanged();
             if (raiseEvent)
             {
                 Changed?.Invoke(this, EventArgs.Empty);
             }
         }
     }
+
+    private static void NotifyExplorerDriveChanged()
+    {
+        try
+        {
+            // SHCNE_DRIVEADD | SHCNE_DRIVEREMOVED | SHCNF_FLUSH
+            SHChangeNotify(0x00000100 | 0x00000080, 0x1000, IntPtr.Zero, IntPtr.Zero);
+        }
+        catch
+        {
+            // ignore
+        }
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
 
     public async Task RemountAllAsync(
         IEnumerable<ConnectionRecord> connections,

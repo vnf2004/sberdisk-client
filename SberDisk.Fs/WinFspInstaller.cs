@@ -4,17 +4,17 @@ namespace SberDisk.Fs;
 
 public static class WinFspInstaller
 {
-    private const string DownloadUrl =
-        "https://github.com/winfsp/winfsp/releases/download/v2.0/winfsp-2.0.23075.msi";
+    public const string DownloadUrl =
+        "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi";
 
     public static async Task<bool> EnsureInstalledAsync(CancellationToken ct = default)
     {
-        if (WinFspPresence.IsInstalled())
+        if (WinFspPresence.IsCompatibleVersionInstalled(out _))
         {
             return true;
         }
 
-        var tempMsi = Path.Combine(Path.GetTempPath(), "winfsp-setup.msi");
+        var tempMsi = Path.Combine(Path.GetTempPath(), "winfsp-2.2.26323.msi");
         using (var http = new HttpClient())
         {
             await using var remote = await http.GetStreamAsync(DownloadUrl, ct).ConfigureAwait(false);
@@ -25,7 +25,8 @@ public static class WinFspInstaller
         var psi = new ProcessStartInfo
         {
             FileName = "msiexec.exe",
-            Arguments = $"/i \"{tempMsi}\" /qn /norestart",
+            // INSTALLLEVEL=1000 includes developer/.NET components
+            Arguments = $"/i \"{tempMsi}\" /qn /norestart INSTALLLEVEL=1000",
             UseShellExecute = true,
             Verb = "runas"
         };
@@ -37,6 +38,6 @@ public static class WinFspInstaller
         }
 
         await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        return WinFspPresence.IsInstalled();
+        return WinFspPresence.IsCompatibleVersionInstalled(out _);
     }
 }

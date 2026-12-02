@@ -30,7 +30,8 @@ public static class CredentialStore
             Marshal.Copy(blob, 0, cred.CredentialBlob, blob.Length);
             if (!CredWrite(ref cred, 0))
             {
-                throw new InvalidOperationException($"Не удалось сохранить пароль в Credential Manager. Win32={Marshal.GetLastWin32Error()}");
+                throw new InvalidOperationException(
+                    $"Не удалось сохранить пароль в Credential Manager. Win32={Marshal.GetLastWin32Error()}");
             }
         }
         finally
@@ -59,8 +60,7 @@ public static class CredentialStore
 
             var bytes = new byte[cred.CredentialBlobSize];
             Marshal.Copy(cred.CredentialBlob, bytes, 0, (int)cred.CredentialBlobSize);
-            var text = Encoding.Unicode.GetString(bytes).TrimEnd('\0');
-            return text;
+            return Encoding.Unicode.GetString(bytes).TrimEnd('\0');
         }
         finally
         {
@@ -76,6 +76,7 @@ public static class CredentialStore
     private static string TargetName(string shareToken) => TargetPrefix + shareToken;
 
     private const uint CRED_TYPE_GENERIC = 1;
+    // Persists for the current Windows user on this machine (Credential Manager → Windows Credentials).
     private const uint CRED_PERSIST_LOCAL_MACHINE = 2;
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

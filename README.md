@@ -10,13 +10,19 @@
 ## Требования
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (для сборки)
-- [WinFsp](https://winfsp.dev/) (для букв дисков; ставится инсталлятором)
+- [WinFsp **2.2+**](https://winfsp.dev/) (для букв дисков; ставится/обновляется инсталлятором; нужен тот же major.minor, что у `winfsp.net`)
 
 ## Сборка
 
 ```powershell
 cd E:\work\sberdisk-client
 dotnet build SberDisk.sln -c Release
+```
+
+## Тесты
+
+```powershell
+dotnet test SberDisk.sln -c Release
 ```
 
 Артефакты:

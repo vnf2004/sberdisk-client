@@ -5,7 +5,7 @@
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "SberDisk Client"
 #define MyAppExeName "SberDisk.Drive.exe"
-#define WinFspUrl "https://github.com/winfsp/winfsp/releases/download/v2.0/winfsp-2.0.23075.msi"
+#define WinFspUrl "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi"
 
 [Setup]
 AppId={{8C3E4F2A-9B71-4D55-9C2E-A1B2C3D4E5F6}
