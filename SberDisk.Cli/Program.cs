@@ -3,6 +3,11 @@ using SberDisk.Core.Api;
 
 static class Program
 {
+    const string UsageMeta = "sberdisk meta <share-url-or-token> [--password PWD]";
+    const string UsageLs = "sberdisk ls   <share-url-or-token> [--password PWD] [--path /] [--json]";
+    const string UsageGet = "sberdisk get  <share-url-or-token> <remote-name-or-id> [local-path] [--password PWD] [--path /]";
+    const string UsagePut = "sberdisk put  <share-url-or-token> <local-file> [--password PWD] [--path /]";
+
     static async Task<int> Main(string[] args)
     {
         if (args.Length == 0 || IsHelp(args[0]))
@@ -41,20 +46,21 @@ static class Program
         var (positional, options) = ParseArgs(args);
         if (positional.Count < 1)
         {
-            Console.Error.WriteLine("Usage: sberdisk meta <share-url-or-token> [--password PWD]");
-            return 1;
+            return UsageError(UsageMeta);
         }
 
-        using var client = await CreateUnlockedClientAsync(positional[0], options);
-        var meta = await client.GetMetaAsync();
-        Console.WriteLine($"id:        {meta.Id}");
-        Console.WriteLine($"name:      {meta.Name}");
-        Console.WriteLine($"mode:      {meta.Mode}");
-        Console.WriteLine($"link_type: {meta.LinkType}");
-        Console.WriteLine($"password:  {meta.IsPasswordSet}");
-        Console.WriteLine($"readonly:  {meta.IsReadOnly}");
-        Console.WriteLine($"expired:   {meta.Expired}");
-        return 0;
+        var (client, meta) = await CreateUnlockedClientAsync(positional[0], options);
+        using (client)
+        {
+            Console.WriteLine($"id:        {meta.Id}");
+            Console.WriteLine($"name:      {meta.Name}");
+            Console.WriteLine($"mode:      {meta.Mode}");
+            Console.WriteLine($"link_type: {meta.LinkType}");
+            Console.WriteLine($"password:  {meta.IsPasswordSet}");
+            Console.WriteLine($"readonly:  {meta.IsReadOnly}");
+            Console.WriteLine($"expired:   {meta.Expired}");
+            return 0;
+        }
     }
 
     static async Task<int> CmdListAsync(string[] args)
@@ -62,33 +68,35 @@ static class Program
         var (positional, options) = ParseArgs(args);
         if (positional.Count < 1)
         {
-            Console.Error.WriteLine("Usage: sberdisk ls <share-url-or-token> [--password PWD] [--path /] [--json]");
-            return 1;
+            return UsageError(UsageLs);
         }
 
         var path = GetOption(options, "path") ?? "/";
-        using var client = await CreateUnlockedClientAsync(positional[0], options);
-        var items = await client.ListAsync(path);
-
-        if (options.ContainsKey("json"))
+        var (client, _) = await CreateUnlockedClientAsync(positional[0], options);
+        using (client)
         {
-            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(items, new System.Text.Json.JsonSerializerOptions
+            var items = await client.ListAsync(path);
+
+            if (options.ContainsKey("json"))
             {
-                WriteIndented = true
-            }));
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(items, new System.Text.Json.JsonSerializerOptions
+                {
+                    WriteIndented = true
+                }));
+                return 0;
+            }
+
+            Console.WriteLine($"{"TYPE",-8} {"SIZE",12}  {"ID",-12}  NAME");
+            foreach (var item in items)
+            {
+                var type = item.IsFolder ? "dir" : "file";
+                var size = item.IsFolder ? "-" : (item.Size ?? item.Bytes.ToString());
+                Console.WriteLine($"{type,-8} {size,12}  {item.Id,-12}  {item.Name}");
+            }
+
+            Console.WriteLine($"\n{items.Count} item(s)");
             return 0;
         }
-
-        Console.WriteLine($"{"TYPE",-8} {"SIZE",12}  {"ID",-12}  NAME");
-        foreach (var item in items)
-        {
-            var type = item.IsFolder ? "dir" : "file";
-            var size = item.IsFolder ? "-" : (item.Size ?? item.Bytes.ToString());
-            Console.WriteLine($"{type,-8} {size,12}  {item.Id,-12}  {item.Name}");
-        }
-
-        Console.WriteLine($"\n{items.Count} item(s)");
-        return 0;
     }
 
     static async Task<int> CmdGetAsync(string[] args)
@@ -96,32 +104,34 @@ static class Program
         var (positional, options) = ParseArgs(args);
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine("Usage: sberdisk get <share-url-or-token> <remote-name-or-id> [local-path] [--password PWD] [--path /]");
-            return 1;
+            return UsageError(UsageGet);
         }
 
         var remote = positional[1];
         var localPath = positional.Count >= 3 ? positional[2] : Path.GetFileName(remote);
         var path = GetOption(options, "path") ?? "/";
 
-        using var client = await CreateUnlockedClientAsync(positional[0], options);
-        var items = await client.ListAsync(path);
-        var item = FindItem(items, remote)
-            ?? throw new InvalidOperationException($"File not found in share: {remote}");
-
-        if (Directory.Exists(localPath) || localPath.EndsWith('/') || localPath.EndsWith('\\'))
+        var (client, _) = await CreateUnlockedClientAsync(positional[0], options);
+        using (client)
         {
-            localPath = Path.Combine(localPath, item.Name);
-        }
-        else if (!Path.HasExtension(localPath) && string.Equals(localPath, remote, StringComparison.OrdinalIgnoreCase))
-        {
-            localPath = item.Name;
-        }
+            var items = await client.ListAsync(path);
+            var item = FindItem(items, remote)
+                ?? throw new InvalidOperationException($"File not found in share: {remote}");
 
-        Console.WriteLine($"Downloading {item.Name} ({item.Size ?? item.Bytes + " bytes"}) -> {localPath}");
-        await client.DownloadAsync(item, localPath);
-        Console.WriteLine("Done.");
-        return 0;
+            if (Directory.Exists(localPath) || localPath.EndsWith('/') || localPath.EndsWith('\\'))
+            {
+                localPath = Path.Combine(localPath, item.Name);
+            }
+            else if (!Path.HasExtension(localPath) && string.Equals(localPath, remote, StringComparison.OrdinalIgnoreCase))
+            {
+                localPath = item.Name;
+            }
+
+            Console.WriteLine($"Downloading {item.Name} ({item.Size ?? item.Bytes + " bytes"}) -> {localPath}");
+            await client.DownloadAsync(item, localPath);
+            Console.WriteLine("Done.");
+            return 0;
+        }
     }
 
     static async Task<int> CmdPutAsync(string[] args)
@@ -129,27 +139,28 @@ static class Program
         var (positional, options) = ParseArgs(args);
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine("Usage: sberdisk put <share-url-or-token> <local-file> [--password PWD] [--path /]");
-            return 1;
+            return UsageError(UsagePut);
         }
 
         var localFile = positional[1];
         var remoteDir = GetOption(options, "path") ?? "/";
 
-        using var client = await CreateUnlockedClientAsync(positional[0], options);
-        Console.WriteLine($"Uploading {localFile} -> {remoteDir}");
-        var session = await client.UploadAsync(localFile, remoteDir);
-        Console.WriteLine($"Done. fileId={session.FileId} sessionId={session.SessionId}");
-        return 0;
+        var (client, _) = await CreateUnlockedClientAsync(positional[0], options);
+        using (client)
+        {
+            Console.WriteLine($"Uploading {localFile} -> {remoteDir}");
+            var session = await client.UploadAsync(localFile, remoteDir);
+            Console.WriteLine($"Done. fileId={session.FileId} sessionId={session.SessionId}");
+            return 0;
+        }
     }
 
-    static async Task<SberDiskShareClient> CreateUnlockedClientAsync(
+    static async Task<(SberDiskShareClient Client, ShareMetaResponse Meta)> CreateUnlockedClientAsync(
         string urlOrToken,
         Dictionary<string, string?> options)
     {
         var password = ResolvePassword(options);
-        var (client, _) = await SberDiskShareClient.ConnectAsync(urlOrToken, password);
-        return client;
+        return await SberDiskShareClient.ConnectAsync(urlOrToken, password);
     }
 
     static string? ResolvePassword(Dictionary<string, string?> options)
@@ -272,17 +283,23 @@ static class Program
     static bool IsHelp(string value)
         => value is "-h" or "--help" or "help" or "/?";
 
+    static int UsageError(string usage)
+    {
+        Console.Error.WriteLine("Usage: " + usage.Trim());
+        return 1;
+    }
+
     static void PrintHelp()
     {
         Console.WriteLine(
-"""
+$"""
 sberdisk — CLI for SberDisk share links
 
 Usage:
-  sberdisk meta <share-url-or-token> [--password PWD]
-  sberdisk ls   <share-url-or-token> [--password PWD] [--path /] [--json]
-  sberdisk get  <share-url-or-token> <remote-name-or-id> [local-path] [--password PWD] [--path /]
-  sberdisk put  <share-url-or-token> <local-file> [--password PWD] [--path /]
+  {UsageMeta}
+  {UsageLs}
+  {UsageGet}
+  {UsagePut}
 
 Password:
   --password / -p   share password

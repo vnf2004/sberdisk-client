@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SberDisk.Core.Services;
 
 namespace SberDisk.Core.Storage;
 
@@ -15,11 +16,7 @@ public sealed class ConnectionStore
 
     public ConnectionStore(string? filePath = null)
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SberDisk");
-        Directory.CreateDirectory(dir);
-        _filePath = filePath ?? Path.Combine(dir, "connections.json");
+        _filePath = filePath ?? Path.Combine(AppPaths.AppDataDir, "connections.json");
         Load();
     }
 

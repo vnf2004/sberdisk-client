@@ -37,8 +37,6 @@ public sealed class SberDiskShareClient : IDisposable
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*"));
     }
 
-    public string ShareToken => _shareToken;
-
     public static async Task<(SberDiskShareClient Client, ShareMetaResponse Meta)> ConnectAsync(
         string shareUrlOrToken,
         string? password,
@@ -70,7 +68,7 @@ public sealed class SberDiskShareClient : IDisposable
         }
     }
 
-    public async Task UnlockAsync(string password, CancellationToken ct = default)
+    private async Task UnlockAsync(string password, CancellationToken ct = default)
     {
         using var req = CreateRequest(HttpMethod.Post, $"https://apigw.sberdisk.ru/share/link/check-password/{_shareToken}");
         req.Content = JsonContent(new { linkCode = password });
@@ -134,7 +132,7 @@ public sealed class SberDiskShareClient : IDisposable
         await input.CopyToAsync(output, ct).ConfigureAwait(false);
     }
 
-    public async Task<Stream> OpenReadAsync(ShareItem item, CancellationToken ct = default)
+    private async Task<Stream> OpenReadAsync(ShareItem item, CancellationToken ct = default)
     {
         if (item.IsFolder)
         {

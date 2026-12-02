@@ -13,7 +13,7 @@ public static class AutostartService
         return key?.GetValue(ValueName) is string;
     }
 
-    public static void SetEnabled(bool enabled, string? executablePath = null)
+    public static void SetEnabled(bool enabled)
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true)
             ?? throw new InvalidOperationException("Не удалось открыть ключ автозапуска.");
@@ -24,7 +24,7 @@ public static class AutostartService
             return;
         }
 
-        var path = executablePath ?? Environment.ProcessPath
+        var path = Environment.ProcessPath
             ?? throw new InvalidOperationException("Не удалось определить путь к приложению.");
         key.SetValue(ValueName, $"\"{path}\"");
     }

@@ -113,8 +113,7 @@ public static class WinFspPresence
         return $"WinFsp: установлен ({GetInstalledNativeVersion()}).";
     }
 
-    public static string? FindInstallerHint()
-        => "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi";
+    public static string FindInstallerHint() => WinFspInstaller.DownloadUrl;
 
     private static Version GetManagedAssemblyVersion()
     {

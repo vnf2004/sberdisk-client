@@ -74,7 +74,7 @@ public sealed class AppController : IDisposable
                 {
                     MessageBox.Show(
                         "Не удалось установить совместимый WinFsp.\n" +
-                        "Скачайте вручную: " + (WinFspPresence.FindInstallerHint() ?? ""),
+                        "Скачайте вручную: " + WinFspPresence.FindInstallerHint(),
                         "SberDisk Drive",
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
@@ -135,7 +135,7 @@ public sealed class AppController : IDisposable
     {
         var connections = _store.GetAll();
         // White only when there is at least one connection and every connection is healthy.
-        var healthy = connections.Count > 0 && _mounts.AllHealthy && !_mounts.HasFailures;
+        var healthy = connections.Count > 0 && _mounts.AllHealthy;
         _tray.Icon = healthy ? _whiteIcon : _redIcon;
         _tray.Text = healthy ? "SberDisk Drive — подключено" : "SberDisk Drive — есть ошибки";
     }

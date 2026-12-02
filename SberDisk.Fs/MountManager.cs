@@ -21,14 +21,6 @@ public sealed class MountManager : IDisposable
         }
     }
 
-    public bool HasAnyConnections
-    {
-        get
-        {
-            lock (_gate) return _status.Count > 0;
-        }
-    }
-
     public bool HasFailures
     {
         get

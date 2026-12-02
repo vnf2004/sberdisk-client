@@ -8,7 +8,6 @@ public class MountManagerTests
         using var mounts = new MountManager();
 
         Assert.Empty(mounts.GetStatuses());
-        Assert.False(mounts.HasAnyConnections);
         Assert.False(mounts.HasFailures);
         Assert.False(mounts.AllHealthy);
     }

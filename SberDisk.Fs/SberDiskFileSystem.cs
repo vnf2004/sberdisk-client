@@ -161,8 +161,7 @@ internal sealed class SberDiskFileSystem : FileSystemBase
             Path = normalized,
             Name = name,
             IsDirectory = false,
-            Length = 0,
-            IsNew = true
+            Length = 0
         };
 
         lock (_cacheGate)
@@ -565,10 +564,8 @@ internal sealed class SberDiskFileSystem : FileSystemBase
     }
 
     private static string ToRemoteDirectory(string windowsPath)
-    {
-        var p = NormalizePath(windowsPath).Replace('\\', '/');
-        return p == "/" ? "/" : p;
-    }
+        => SberDiskShareClient.NormalizeRemoteDirectory(NormalizePath(windowsPath).Replace('\\', '/'));
+
 
     private static readonly byte[] DefaultSecurityDescriptor = CreateDefaultSecurity();
 
@@ -596,7 +593,6 @@ internal sealed class SberDiskFileSystem : FileSystemBase
         public bool IsDirectory { get; set; }
         public long Length { get; set; }
         public ShareItem? Item { get; set; }
-        public bool IsNew { get; set; }
     }
 
     private sealed class DirectoryCache

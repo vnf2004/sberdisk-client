@@ -13,32 +13,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-function Test-WinFspCompatible {
-    $dllCandidates = @(
-        "${env:ProgramFiles(x86)}\WinFsp\bin\winfsp-x64.dll",
-        "${env:ProgramFiles}\WinFsp\bin\winfsp-x64.dll"
-    )
-    foreach ($p in $dllCandidates) {
-        if (Test-Path $p) {
-            $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($p)
-            if ($vi.FileMajorPart -eq 2 -and $vi.FileMinorPart -ge 2) { return $true }
-        }
-    }
-    return $false
-}
-
-function Install-WinFsp {
-    $msiUrl = "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi"
-    $msiPath = Join-Path $env:TEMP "winfsp-2.2.26323.msi"
-    Write-Host "Downloading WinFsp 2.2..."
-    Invoke-WebRequest -Uri $msiUrl -OutFile $msiPath
-    Write-Host "Installing WinFsp 2.2 (admin elevation may be required)..."
-    $p = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$msiPath`" /qn /norestart INSTALLLEVEL=1000" -Verb RunAs -Wait -PassThru
-    if ($null -eq $p -or ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010)) {
-        throw "WinFsp install failed with exit code $($p.ExitCode)"
-    }
-}
-
 if (-not $AppSource) {
     $repoRoot = Split-Path -Parent $PSScriptRoot
     $AppSource = Join-Path $repoRoot "SberDisk.App\bin\Release\net8.0-windows"
@@ -49,15 +23,10 @@ if (-not (Test-Path (Join-Path $AppSource "SberDisk.Drive.exe"))) {
 }
 
 if (-not $SkipWinFsp) {
-    if (Test-WinFspCompatible) {
-        Write-Host "WinFsp: compatible version already installed"
-    }
-    else {
-        Install-WinFsp
-        if (-not (Test-WinFspCompatible)) {
-            throw "WinFsp is still missing or incompatible after install (need 2.2+)."
-        }
-        Write-Host "WinFsp: installed/updated to 2.2"
+    $ensure = Join-Path $PSScriptRoot "ensure-winfsp.ps1"
+    & $ensure
+    if ($LASTEXITCODE -ne 0) {
+        throw "WinFsp ensure failed with exit code $LASTEXITCODE"
     }
 }
 
