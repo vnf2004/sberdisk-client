@@ -1,174 +1,105 @@
-# SberDisk CLI
+# SberDisk Client
 
-Консольная утилита для работы с **шаринг-ссылками** SberDisk (`files.sberdisk.ru/s/...`): список файлов, скачивание и загрузка.
+Клиент для шаринг-ссылок SberDisk:
+
+- **SberDisk Drive** — Windows-приложение с треем и дисками (WinFsp)
+- **sberdisk** — CLI (`ls` / `get` / `put`)
 
 Стек: **C# / .NET 8**.
 
 ## Требования
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (для сборки)
+- [WinFsp](https://winfsp.dev/) (для букв дисков; ставится инсталлятором)
 
 ## Сборка
 
 ```powershell
 cd E:\work\sberdisk-client
-dotnet build SberDisk.Cli\SberDisk.Cli.csproj -c Release
+dotnet build SberDisk.sln -c Release
 ```
 
-Готовый файл:
+Артефакты:
 
 ```text
-SberDisk.Cli\bin\Release\net8.0\sberdisk.exe
+SberDisk.App\bin\Release\net8.0-windows\SberDisk.Drive.exe
+SberDisk.Cli\bin\Release\net8.0-windows\sberdisk.exe
 ```
 
-Запуск без отдельной сборки:
+## SberDisk Drive (GUI)
+
+### Запуск
 
 ```powershell
-dotnet run --project SberDisk.Cli -- <команда> ...
+.\SberDisk.App\bin\Release\net8.0-windows\SberDisk.Drive.exe
 ```
 
-## Авторизация
+### Возможности
 
-Для ссылок с паролем укажите пароль одним из способов:
+- Автозапуск при входе пользователя (чекбокс в настройках)
+- Значок в трее:
+  - **белый** — все подключения OK
+  - **красный** — ошибка хотя бы у одного / нет подключений / нет WinFsp
+- Клик по значку → окно настроек
+- Список подключений: буква диска, ссылка, пароль (`********`)
+- Добавить / Изменить / Удалить
+- При OK в форме проверяется API; `ViewDownload` → диск только для чтения
+- Пароли в Windows Credential Manager
+- Конфиг: `%AppData%\SberDisk\connections.json`
 
-1. Флаг `--password` / `-p`
-2. Переменная окружения `SBERDISK_PASSWORD`
-3. Интерактивный ввод (если пароль не передан)
-
-Примеры ниже используют флаги. Вместо полного URL можно передать только токен ссылки (`RM2p8poryfF2Rqe`).
-
-## Команды
-
-### Справка
+### Установка
 
 ```powershell
-.\sberdisk.exe --help
+# собрать Release, затем:
+powershell -ExecutionPolicy Bypass -File .\installer\install.ps1 -EnableAutostart
 ```
 
-### Метаданные шаринга
+Либо скомпилировать Inno Setup скрипт [`installer/SberDiskDrive.iss`](installer/SberDiskDrive.iss) (после `dotnet build -c Release`).
+
+Подробности архитектуры: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## CLI
 
 ```powershell
-.\sberdisk.exe meta "https://files.sberdisk.ru/s/TOKEN" -p "пароль"
+.\SberDisk.Cli\bin\Release\net8.0-windows\sberdisk.exe --help
 ```
 
-Пример вывода:
-
-```text
-id:        926908
-name:      Common
-mode:      ViewDownload
-link_type: Full
-password:  True
-expired:   False
-```
-
-### Список файлов и папок
+### Команды
 
 ```powershell
-.\sberdisk.exe ls "https://files.sberdisk.ru/s/TOKEN" -p "пароль"
+sberdisk meta <share-url-or-token> [--password PWD]
+sberdisk ls   <share-url-or-token> [--password PWD] [--path /] [--json]
+sberdisk get  <share-url-or-token> <remote-name-or-id> [local-path] [--password PWD]
+sberdisk put  <share-url-or-token> <local-file> [--password PWD] [--path /]
 ```
 
-С подпапкой:
+Пароль: `--password` / `-p`, либо `SBERDISK_PASSWORD`, либо интерактивный ввод.
+
+### Примеры
 
 ```powershell
-.\sberdisk.exe ls "https://files.sberdisk.ru/s/TOKEN" -p "пароль" --path "/docs"
-```
-
-В JSON:
-
-```powershell
-.\sberdisk.exe ls "https://files.sberdisk.ru/s/TOKEN" -p "пароль" --json
-```
-
-Пример вывода:
-
-```text
-TYPE             SIZE  ID            NAME
-file          7.97 Мб  1523342984    AnyDesk_9_7_0.exe
-file         50.03 Кб  1523265926    cpp-mcp.bundle
-
-2 item(s)
-```
-
-### Скачать файл
-
-По имени:
-
-```powershell
-.\sberdisk.exe get "https://files.sberdisk.ru/s/TOKEN" "cpp-mcp.bundle" -p "пароль"
-```
-
-По ID:
-
-```powershell
-.\sberdisk.exe get "https://files.sberdisk.ru/s/TOKEN" 1523265926 -p "пароль"
-```
-
-В указанный файл или каталог:
-
-```powershell
-.\sberdisk.exe get "https://files.sberdisk.ru/s/TOKEN" "cpp-mcp.bundle" ".\downloads\cpp-mcp.bundle" -p "пароль"
-.\sberdisk.exe get "https://files.sberdisk.ru/s/TOKEN" "cpp-mcp.bundle" ".\downloads\" -p "пароль"
-```
-
-Из подпапки шаринга:
-
-```powershell
-.\sberdisk.exe get "https://files.sberdisk.ru/s/TOKEN" "report.pdf" ".\out\report.pdf" -p "пароль" --path "/docs"
-```
-
-### Загрузить файл
-
-В корень шаринга:
-
-```powershell
-.\sberdisk.exe put "https://files.sberdisk.ru/s/TOKEN" ".\local-file.txt" -p "пароль"
-```
-
-В папку на шаринге:
-
-```powershell
-.\sberdisk.exe put "https://files.sberdisk.ru/s/TOKEN" ".\photo.png" -p "пароль" --path "/images"
-```
-
-## Пароль через окружение
-
-```powershell
-$env:SBERDISK_PASSWORD = "пароль"
-.\sberdisk.exe ls "https://files.sberdisk.ru/s/TOKEN"
-.\sberdisk.exe get "https://files.sberdisk.ru/s/TOKEN" "cpp-mcp.bundle" ".\out\"
-.\sberdisk.exe put "https://files.sberdisk.ru/s/TOKEN" ".\file.txt"
-```
-
-## Типичный сценарий
-
-```powershell
-cd E:\work\sberdisk-client
-dotnet build SberDisk.Cli\SberDisk.Cli.csproj -c Release
-$exe = ".\SberDisk.Cli\bin\Release\net8.0\sberdisk.exe"
 $share = "https://files.sberdisk.ru/s/TOKEN"
 $pwd = "пароль"
+$exe = ".\SberDisk.Cli\bin\Release\net8.0-windows\sberdisk.exe"
 
 & $exe ls $share -p $pwd
-& $exe get $share "cpp-mcp.bundle" ".\tmp\" -p $pwd
-& $exe put $share ".\tmp\notes.txt" -p $pwd
-& $exe ls $share -p $pwd
+& $exe get $share "file.txt" ".\tmp\" -p $pwd
+& $exe put $share ".\notes.txt" -p $pwd
 ```
 
-## Ограничения текущей версии
-
-- Работает с **share-ссылками**, не с полным входом в аккаунт SberDisk.
-- Скачивание **папок целиком** пока не реализовано (только отдельные файлы).
-- Загрузка папок рекурсивно пока не реализована (только один файл за вызов).
-- Права зависят от режима ссылки (просмотр / скачивание / загрузка).
-
-## Структура проекта
+## Структура решения
 
 ```text
-SberDisk.Cli/
-  Program.cs                      # разбор команд CLI
-  ShareLink.cs                    # разбор URL/токена
-  Api/
-    SberDiskShareClient.cs        # HTTP-клиент API
-    Models.cs                     # модели ответов
+SberDisk.Core/     # API, конфиг, credentials, autostart
+SberDisk.Fs/       # WinFsp mount + installer helper
+SberDisk.App/      # WPF + tray
+SberDisk.Cli/      # консоль
+installer/         # install.ps1 + Inno Setup
+docs/              # архитектура
 ```
+
+## Ограничения
+
+- Только share-ссылки (без полного логина в аккаунт)
+- Delete/rename/mkdir через Проводник пока не поддерживаются
+- Скачивание папки архивом не реализовано

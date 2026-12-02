@@ -3,9 +3,9 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace SberDisk.Cli.Api;
+namespace SberDisk.Core.Api;
 
-internal sealed class SberDiskShareClient : IDisposable
+public sealed class SberDiskShareClient : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -39,6 +39,37 @@ internal sealed class SberDiskShareClient : IDisposable
 
     public string ShareToken => _shareToken;
 
+    public static async Task<(SberDiskShareClient Client, ShareMetaResponse Meta)> ConnectAsync(
+        string shareUrlOrToken,
+        string? password,
+        CancellationToken ct = default)
+    {
+        var token = ShareLink.ExtractToken(shareUrlOrToken);
+        var client = new SberDiskShareClient(token);
+        try
+        {
+            var meta = await client.GetMetaAsync(ct).ConfigureAwait(false);
+            if (meta.IsPasswordSet)
+            {
+                if (string.IsNullOrEmpty(password))
+                {
+                    throw new InvalidOperationException("Для этой ссылки требуется пароль.");
+                }
+
+                await client.UnlockAsync(password, ct).ConfigureAwait(false);
+            }
+
+            // Validate list access.
+            _ = await client.ListAsync("/", ct: ct).ConfigureAwait(false);
+            return (client, meta);
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
+    }
+
     public async Task UnlockAsync(string password, CancellationToken ct = default)
     {
         using var req = CreateRequest(HttpMethod.Post, $"https://apigw.sberdisk.ru/share/link/check-password/{_shareToken}");
@@ -61,18 +92,19 @@ internal sealed class SberDiskShareClient : IDisposable
     public async Task<IReadOnlyList<ShareItem>> ListAsync(
         string? path = null,
         int page = 1,
-        int count = 100,
-        string sort = "date",
-        string direction = "desc",
+        int count = 200,
+        string sort = "name",
+        string direction = "asc",
         CancellationToken ct = default)
     {
         var url =
             $"https://apigw.sberdisk.ru/share/link/view?count={count}&page={page}&token={Uri.EscapeDataString(_shareToken)}" +
             $"&sort={Uri.EscapeDataString(sort)}&direction={Uri.EscapeDataString(direction)}";
 
-        if (!string.IsNullOrWhiteSpace(path) && path != "/")
+        var normalized = NormalizeRemoteDirectory(path);
+        if (normalized != "/")
         {
-            url += $"&path={Uri.EscapeDataString(path)}";
+            url += $"&path={Uri.EscapeDataString(normalized)}";
         }
 
         using var req = CreateRequest(HttpMethod.Get, url);
@@ -91,9 +123,22 @@ internal sealed class SberDiskShareClient : IDisposable
 
     public async Task DownloadAsync(ShareItem item, string localPath, CancellationToken ct = default)
     {
+        await using var input = await OpenReadAsync(item, ct).ConfigureAwait(false);
+        var directory = Path.GetDirectoryName(localPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        await using var output = File.Create(localPath);
+        await input.CopyToAsync(output, ct).ConfigureAwait(false);
+    }
+
+    public async Task<Stream> OpenReadAsync(ShareItem item, CancellationToken ct = default)
+    {
         if (item.IsFolder)
         {
-            throw new InvalidOperationException("Folder download is not implemented yet. Download files one by one.");
+            throw new InvalidOperationException("Нельзя скачать папку как файл.");
         }
 
         var downloadUrl = item.DownloadUrl;
@@ -108,59 +153,69 @@ internal sealed class SberDiskShareClient : IDisposable
             $"&filename={Uri.EscapeDataString(item.Name)}";
 
         using var req = CreateRequest(HttpMethod.Get, downloadUrl);
-        using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!res.IsSuccessStatusCode)
         {
             var err = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            res.Dispose();
             EnsureSuccess(res, err, "download");
         }
 
-        var directory = Path.GetDirectoryName(localPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        await using var input = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await using var output = File.Create(localPath);
-        await input.CopyToAsync(output, ct).ConfigureAwait(false);
+        var stream = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        return new HttpContentStream(res, stream);
     }
 
-    public async Task<UploadSession> UploadAsync(
-        string localFilePath,
-        string? remoteDirectory = "/",
-        CancellationToken ct = default)
+    public async Task<byte[]> ReadAllBytesAsync(ShareItem item, CancellationToken ct = default)
+    {
+        await using var stream = await OpenReadAsync(item, ct).ConfigureAwait(false);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms, ct).ConfigureAwait(false);
+        return ms.ToArray();
+    }
+
+    public Task<UploadSession> UploadAsync(string localFilePath, string? remoteDirectory = "/", CancellationToken ct = default)
     {
         if (!File.Exists(localFilePath))
         {
             throw new FileNotFoundException("Local file not found.", localFilePath);
         }
 
-        var fileInfo = new FileInfo(localFilePath);
-        var fileName = fileInfo.Name;
-        var remoteDir = NormalizeRemoteDirectory(remoteDirectory);
-        var remotePath = remoteDir == "/" ? $"/{fileName}" : $"{remoteDir.TrimEnd('/')}/{fileName}";
-        var mime = GuessMimeType(fileName);
+        var info = new FileInfo(localFilePath);
+        return UploadAsync(info.Name, info.Length, File.OpenRead(localFilePath), remoteDirectory, disposeStream: true, ct);
+    }
 
-        var sessionRequest = new MultiSessionRequest
+    public async Task<UploadSession> UploadAsync(
+        string fileName,
+        long size,
+        Stream content,
+        string? remoteDirectory = "/",
+        bool disposeStream = false,
+        CancellationToken ct = default)
+    {
+        try
         {
-            Files =
-            [
-                new UploadFileSpec
-                {
-                    Id = 1,
-                    AutoRename = true,
-                    Category = "Autoload",
-                    CreatesFolders = true,
-                    FilePath = remotePath,
-                    FileType = mime,
-                    Size = fileInfo.Length
-                }
-            ]
-        };
+            var remoteDir = NormalizeRemoteDirectory(remoteDirectory);
+            var remotePath = remoteDir == "/" ? $"/{fileName}" : $"{remoteDir.TrimEnd('/')}/{fileName}";
+            var mime = GuessMimeType(fileName);
 
-        using (var sessionReq = CreateRequest(HttpMethod.Post, "https://upload.sberdisk.ru/upload/multisessions"))
-        {
+            var sessionRequest = new MultiSessionRequest
+            {
+                Files =
+                [
+                    new UploadFileSpec
+                    {
+                        Id = 1,
+                        AutoRename = true,
+                        Category = "Autoload",
+                        CreatesFolders = true,
+                        FilePath = remotePath,
+                        FileType = mime,
+                        Size = size
+                    }
+                ]
+            };
+
+            using var sessionReq = CreateRequest(HttpMethod.Post, "https://upload.sberdisk.ru/upload/multisessions");
             sessionReq.Content = JsonContent(sessionRequest);
             using var sessionRes = await _http.SendAsync(sessionReq, ct).ConfigureAwait(false);
             var sessionBody = await sessionRes.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
@@ -171,10 +226,8 @@ internal sealed class SberDiskShareClient : IDisposable
                 ?? throw new InvalidOperationException("Upload session was not created.");
 
             using var fileReq = CreateRequest(HttpMethod.Post, $"https://upload.sberdisk.ru/upload/file/{session.SessionId}");
-            // Let multipart set Content-Type with boundary; do not force application/json.
             using var form = new MultipartFormDataContent();
-            await using var stream = File.OpenRead(localFilePath);
-            var streamContent = new StreamContent(stream);
+            var streamContent = new StreamContent(content);
             streamContent.Headers.ContentType = new MediaTypeHeaderValue(mime);
             form.Add(streamContent, "file", fileName);
             form.Add(new StringContent(remoteDir), "path");
@@ -184,6 +237,13 @@ internal sealed class SberDiskShareClient : IDisposable
             var fileBody = await fileRes.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             EnsureSuccess(fileRes, fileBody, "upload file");
             return session;
+        }
+        finally
+        {
+            if (disposeStream)
+            {
+                await content.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 
@@ -239,7 +299,7 @@ internal sealed class SberDiskShareClient : IDisposable
             $"{operation} failed: HTTP {(int)res.StatusCode} {res.ReasonPhrase}. {detail}".Trim());
     }
 
-    private static string NormalizeRemoteDirectory(string? path)
+    public static string NormalizeRemoteDirectory(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || path == "." || path == "./")
         {
@@ -255,7 +315,7 @@ internal sealed class SberDiskShareClient : IDisposable
         return path.TrimEnd('/') is "" or "/" ? "/" : path.TrimEnd('/');
     }
 
-    private static string GuessMimeType(string fileName)
+    public static string GuessMimeType(string fileName)
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         return ext switch
@@ -279,7 +339,6 @@ internal sealed class SberDiskShareClient : IDisposable
     {
         try
         {
-            // Prefer IANA id when available (.NET on Windows 10+ with ICU).
             var tz = TimeZoneInfo.Local;
             if (tz.HasIanaId)
             {
@@ -292,5 +351,46 @@ internal sealed class SberDiskShareClient : IDisposable
         }
 
         return "Europe/Moscow";
+    }
+
+    private sealed class HttpContentStream : Stream
+    {
+        private readonly HttpResponseMessage _response;
+        private readonly Stream _inner;
+
+        public HttpContentStream(HttpResponseMessage response, Stream inner)
+        {
+            _response = response;
+            _inner = inner;
+        }
+
+        public override bool CanRead => _inner.CanRead;
+        public override bool CanSeek => _inner.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => _inner.Length;
+        public override long Position
+        {
+            get => _inner.Position;
+            set => _inner.Position = value;
+        }
+
+        public override void Flush() => _inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => _inner.ReadAsync(buffer, cancellationToken);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _inner.Dispose();
+                _response.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }

@@ -1,14 +1,8 @@
 using System.Text.Json.Serialization;
 
-namespace SberDisk.Cli.Api;
+namespace SberDisk.Core.Api;
 
-internal sealed class CheckPasswordResponse
-{
-    [JsonPropertyName("accessToken")]
-    public string? AccessToken { get; set; }
-}
-
-internal sealed class ShareMetaResponse
+public sealed class ShareMetaResponse
 {
     [JsonPropertyName("id")]
     public string? Id { get; set; }
@@ -27,9 +21,34 @@ internal sealed class ShareMetaResponse
 
     [JsonPropertyName("expired")]
     public bool Expired { get; set; }
+
+    public bool IsReadOnly
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Mode))
+            {
+                return true;
+            }
+
+            if (Mode.Equals("Full", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (Mode.Contains("Upload", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            // View, ViewDownload, etc.
+            return true;
+        }
+    }
 }
 
-internal sealed class ShareViewResponse
+
+public sealed class ShareViewResponse
 {
     [JsonPropertyName("data")]
     public List<ShareItem> Data { get; set; } = [];
@@ -38,7 +57,7 @@ internal sealed class ShareViewResponse
     public ShareItem? File { get; set; }
 }
 
-internal sealed class ShareItem
+public sealed class ShareItem
 {
     [JsonPropertyName("id")]
     public long Id { get; set; }
@@ -104,13 +123,7 @@ internal sealed class UploadFileSpec
     public long Size { get; set; }
 }
 
-internal sealed class MultiSessionResponse
-{
-    [JsonPropertyName("sessions")]
-    public List<UploadSession> Sessions { get; set; } = [];
-}
-
-internal sealed class UploadSession
+public sealed class UploadSession
 {
     [JsonPropertyName("id")]
     public int Id { get; set; }
@@ -126,6 +139,12 @@ internal sealed class UploadSession
 
     [JsonPropertyName("fileId")]
     public string? FileId { get; set; }
+}
+
+internal sealed class MultiSessionResponse
+{
+    [JsonPropertyName("sessions")]
+    public List<UploadSession> Sessions { get; set; } = [];
 }
 
 internal sealed class ApiError

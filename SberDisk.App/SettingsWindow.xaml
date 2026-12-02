@@ -1,0 +1,44 @@
+<Window x:Class="SberDisk.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SberDisk Drive — настройки"
+        Height="480" Width="820"
+        WindowStartupLocation="CenterScreen"
+        Background="#F5F7FA">
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Подключения SberDisk" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <CheckBox x:Name="AutostartCheck" Content="Запускать при входе в Windows"
+                          VerticalAlignment="Center" Margin="0,0,16,0"
+                          Checked="AutostartCheck_Changed" Unchecked="AutostartCheck_Changed"/>
+                <Button Content="Обновить" Width="100" Margin="0,0,8,0" Click="Refresh_Click"/>
+            </StackPanel>
+        </DockPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Добавить" Width="110" Margin="0,0,8,0" Click="Add_Click"/>
+            <Button Content="Изменить" Width="110" Margin="0,0,8,0" Click="Edit_Click"/>
+            <Button Content="Удалить" Width="110" Click="Delete_Click"/>
+        </StackPanel>
+
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="0,0,0,8" Foreground="#555"/>
+
+        <DataGrid x:Name="ConnectionsGrid"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  SelectionMode="Single"
+                  HeadersVisibility="Column"
+                  CanUserAddRows="False"
+                  GridLinesVisibility="Horizontal"
+                  AlternatingRowBackground="#EEF2F7">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Диск" Binding="{Binding DriveLetter}" Width="60"/>
+                <DataGridTextColumn Header="Ссылка" Binding="{Binding ShareUrl}" Width="*"/>
+                <DataGridTextColumn Header="Пароль" Binding="{Binding PasswordMask}" Width="100"/>
+                <DataGridTextColumn Header="Режим" Binding="{Binding ModeText}" Width="100"/>
+                <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="220"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

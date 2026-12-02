@@ -5,6 +5,12 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.Cli", "SberDisk.Cli\SberDisk.Cli.csproj", "{7B0EDCDF-E430-4B89-B08F-8395B252BCA2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.Core", "SberDisk.Core\SberDisk.Core.csproj", "{5990EF4B-4B0E-42A9-BDF5-94E7591C095A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.Fs", "SberDisk.Fs\SberDisk.Fs.csproj", "{72BCF351-41DD-4FED-9088-0E5FF04E9C51}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SberDisk.App", "SberDisk.App\SberDisk.App.csproj", "{4792AFEA-6D8F-45D4-AEBB-D74F33384914}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -18,5 +24,17 @@ Global
 		{7B0EDCDF-E430-4B89-B08F-8395B252BCA2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7B0EDCDF-E430-4B89-B08F-8395B252BCA2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7B0EDCDF-E430-4B89-B08F-8395B252BCA2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5990EF4B-4B0E-42A9-BDF5-94E7591C095A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5990EF4B-4B0E-42A9-BDF5-94E7591C095A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5990EF4B-4B0E-42A9-BDF5-94E7591C095A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5990EF4B-4B0E-42A9-BDF5-94E7591C095A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{72BCF351-41DD-4FED-9088-0E5FF04E9C51}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{72BCF351-41DD-4FED-9088-0E5FF04E9C51}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{72BCF351-41DD-4FED-9088-0E5FF04E9C51}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{72BCF351-41DD-4FED-9088-0E5FF04E9C51}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4792AFEA-6D8F-45D4-AEBB-D74F33384914}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4792AFEA-6D8F-45D4-AEBB-D74F33384914}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4792AFEA-6D8F-45D4-AEBB-D74F33384914}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4792AFEA-6D8F-45D4-AEBB-D74F33384914}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

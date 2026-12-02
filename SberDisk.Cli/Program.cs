@@ -1,5 +1,5 @@
-﻿using SberDisk.Cli;
-using SberDisk.Cli.Api;
+﻿using SberDisk.Core;
+using SberDisk.Core.Api;
 
 static class Program
 {
@@ -52,6 +52,7 @@ static class Program
         Console.WriteLine($"mode:      {meta.Mode}");
         Console.WriteLine($"link_type: {meta.LinkType}");
         Console.WriteLine($"password:  {meta.IsPasswordSet}");
+        Console.WriteLine($"readonly:  {meta.IsReadOnly}");
         Console.WriteLine($"expired:   {meta.Expired}");
         return 0;
     }
@@ -146,21 +147,8 @@ static class Program
         string urlOrToken,
         Dictionary<string, string?> options)
     {
-        var token = ShareLink.ExtractToken(urlOrToken);
         var password = ResolvePassword(options);
-        var client = new SberDiskShareClient(token);
-
-        var meta = await client.GetMetaAsync();
-        if (meta.IsPasswordSet)
-        {
-            if (string.IsNullOrEmpty(password))
-            {
-                password = ReadPasswordInteractive();
-            }
-
-            await client.UnlockAsync(password);
-        }
-
+        var (client, _) = await SberDiskShareClient.ConnectAsync(urlOrToken, password);
         return client;
     }
 
@@ -172,11 +160,12 @@ static class Program
             return fromArgs;
         }
 
-        return Environment.GetEnvironmentVariable("SBERDISK_PASSWORD");
-    }
+        var env = Environment.GetEnvironmentVariable("SBERDISK_PASSWORD");
+        if (!string.IsNullOrEmpty(env))
+        {
+            return env;
+        }
 
-    static string ReadPasswordInteractive()
-    {
         Console.Write("Password: ");
         var pwd = new System.Text.StringBuilder();
         while (true)
@@ -242,7 +231,6 @@ static class Program
 
                 if (i + 1 < args.Length && !args[i + 1].StartsWith("-", StringComparison.Ordinal))
                 {
-                    // flags without values: --json
                     if (key is "json" or "help")
                     {
                         options[key] = "true";
@@ -299,11 +287,6 @@ Usage:
 Password:
   --password / -p   share password
   env SBERDISK_PASSWORD
-
-Examples:
-  sberdisk ls https://files.sberdisk.ru/s/TOKEN -p secret
-  sberdisk get https://files.sberdisk.ru/s/TOKEN cpp-mcp.bundle ./out/
-  sberdisk put https://files.sberdisk.ru/s/TOKEN .\file.txt
 """);
     }
 }

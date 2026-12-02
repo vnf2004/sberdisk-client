@@ -1,6 +1,6 @@
-namespace SberDisk.Cli;
+namespace SberDisk.Core;
 
-internal static class ShareLink
+public static class ShareLink
 {
     public static string ExtractToken(string urlOrToken)
     {
@@ -13,7 +13,6 @@ internal static class ShareLink
 
         if (Uri.TryCreate(urlOrToken, UriKind.Absolute, out var uri))
         {
-            // https://files.sberdisk.ru/s/{token}
             var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length >= 2 && parts[0].Equals("s", StringComparison.OrdinalIgnoreCase))
             {
@@ -36,5 +35,11 @@ internal static class ShareLink
         }
 
         return urlOrToken;
+    }
+
+    public static string NormalizeShareUrl(string urlOrToken)
+    {
+        var token = ExtractToken(urlOrToken);
+        return $"https://files.sberdisk.ru/s/{token}";
     }
 }
