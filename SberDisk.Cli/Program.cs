@@ -7,6 +7,7 @@ static class Program
     const string UsageLs = "sberdisk ls   <share-url-or-token> [--password PWD] [--path /] [--json]";
     const string UsageGet = "sberdisk get  <share-url-or-token> <remote-name-or-id> [local-path] [--password PWD] [--path /]";
     const string UsagePut = "sberdisk put  <share-url-or-token> <local-file> [--password PWD] [--path /]";
+    const string UsageRm = "sberdisk rm   <share-url-or-token> <remote-name-or-id> [--password PWD] [--path /]";
 
     static async Task<int> Main(string[] args)
     {
@@ -23,6 +24,7 @@ static class Program
                 "ls" or "list" => await CmdListAsync(args[1..]),
                 "get" or "download" => await CmdGetAsync(args[1..]),
                 "put" or "upload" => await CmdPutAsync(args[1..]),
+                "rm" or "delete" => await CmdRmAsync(args[1..]),
                 "meta" => await CmdMetaAsync(args[1..]),
                 _ => Unknown(args[0])
             };
@@ -151,6 +153,34 @@ static class Program
             Console.WriteLine($"Uploading {localFile} -> {remoteDir}");
             var session = await client.UploadAsync(localFile, remoteDir);
             Console.WriteLine($"Done. fileId={session.FileId} sessionId={session.SessionId}");
+            return 0;
+        }
+    }
+
+    static async Task<int> CmdRmAsync(string[] args)
+    {
+        var (positional, options) = ParseArgs(args);
+        if (positional.Count < 2)
+        {
+            return UsageError(UsageRm);
+        }
+
+        var remote = positional[1];
+        var path = GetOption(options, "path") ?? "/";
+        var (client, _) = await CreateUnlockedClientAsync(positional[0], options);
+        using (client)
+        {
+            var items = await client.ListAsync(path);
+            var item = FindItem(items, remote)
+                ?? throw new InvalidOperationException($"File not found in share: {remote}");
+            if (item.IsFolder)
+            {
+                throw new InvalidOperationException("Удаление папок пока не поддерживается.");
+            }
+
+            Console.WriteLine($"Deleting {item.Name} (id={item.Id})");
+            await client.DeleteAsync(item.Id);
+            Console.WriteLine("Done.");
             return 0;
         }
     }
@@ -300,6 +330,7 @@ Usage:
   {UsageLs}
   {UsageGet}
   {UsagePut}
+  {UsageRm}
 
 Password:
   --password / -p   share password

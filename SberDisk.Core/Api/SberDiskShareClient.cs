@@ -16,6 +16,7 @@ public sealed class SberDiskShareClient : IDisposable
     private readonly CookieContainer _cookies;
     private readonly string _shareToken;
     private readonly string _timeZone;
+    private string? _accessToken;
 
     public SberDiskShareClient(string shareToken, string? timeZone = null)
     {
@@ -76,6 +77,23 @@ public sealed class SberDiskShareClient : IDisposable
         using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
         var body = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         EnsureSuccess(res, body, "check-password");
+
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("accessToken", out var tokenEl))
+            {
+                var token = tokenEl.GetString();
+                if (!string.IsNullOrWhiteSpace(token))
+                {
+                    _accessToken = token;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // cookie session may still be enough
+        }
     }
 
     public async Task<ShareMetaResponse> GetMetaAsync(CancellationToken ct = default)
@@ -171,6 +189,27 @@ public sealed class SberDiskShareClient : IDisposable
         return ms.ToArray();
     }
 
+    /// <summary>
+    /// Soft-deletes files (moves to trash) via share session headers.
+    /// Server may return 401 if the share token has no delete scope (common for ViewDownload).
+    /// </summary>
+    public Task DeleteAsync(long fileId, CancellationToken ct = default)
+        => DeleteAsync([fileId], ct);
+
+    public async Task DeleteAsync(IReadOnlyList<long> fileIds, CancellationToken ct = default)
+    {
+        if (fileIds is null || fileIds.Count == 0)
+        {
+            throw new ArgumentException("At least one file id is required.", nameof(fileIds));
+        }
+
+        using var req = CreateRequest(HttpMethod.Post, "https://apigw.sberdisk.ru/files/delete");
+        req.Content = JsonContent(new { fileIds });
+        using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        var body = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        EnsureSuccess(res, body, "delete");
+    }
+
     public Task<UploadSession> UploadAsync(string localFilePath, string? remoteDirectory = "/", CancellationToken ct = default)
     {
         if (!File.Exists(localFilePath))
@@ -257,6 +296,11 @@ public sealed class SberDiskShareClient : IDisposable
         req.Headers.TryAddWithoutValidation("Origin", "https://files.sberdisk.ru");
         req.Headers.TryAddWithoutValidation("Referer", "https://files.sberdisk.ru/");
         req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        if (!string.IsNullOrWhiteSpace(_accessToken))
+        {
+            req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _accessToken);
+        }
+
         return req;
     }
 

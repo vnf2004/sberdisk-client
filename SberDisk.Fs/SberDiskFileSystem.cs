@@ -213,12 +213,33 @@ internal sealed class SberDiskFileSystem : FileSystemBase
     public override void Cleanup(object fileNode, object fileDesc, string fileName, uint flags)
     {
         var handle = (FileHandle)fileNode;
-        if (_readOnly || !handle.IsWritable)
+
+        if ((flags & CleanupDelete) != 0)
         {
+            if (_readOnly || handle.Node.IsDirectory || handle.Node.Item is null || handle.Node.Item.Id == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                _client.DeleteAsync(handle.Node.Item.Id)
+                    .ConfigureAwait(false).GetAwaiter().GetResult();
+                lock (_cacheGate)
+                {
+                    _writeBuffers.Remove(handle.Node.Path);
+                    InvalidateDir(GetParentPath(handle.Node.Path));
+                }
+            }
+            catch
+            {
+                // Cleanup cannot return NTSTATUS; Explorer may need refresh if API failed.
+            }
+
             return;
         }
 
-        if ((flags & CleanupDelete) != 0)
+        if (_readOnly || !handle.IsWritable)
         {
             return;
         }
@@ -237,8 +258,14 @@ internal sealed class SberDiskFileSystem : FileSystemBase
             var parent = GetParentPath(handle.Node.Path);
             var remoteDir = ToRemoteDirectory(parent);
             using var ms = new MemoryStream(data);
-            _client.UploadAsync(handle.Node.Name, data.LongLength, ms, remoteDir)
+            var session = _client.UploadAsync(handle.Node.Name, data.LongLength, ms, remoteDir)
                 .ConfigureAwait(false).GetAwaiter().GetResult();
+            if (long.TryParse(session.FileId, out var uploadedId) && uploadedId != 0)
+            {
+                handle.Node.Item ??= new ShareItem { Name = handle.Node.Name };
+                handle.Node.Item.Id = uploadedId;
+                handle.Node.Item.Bytes = handle.Node.Length;
+            }
 
             lock (_cacheGate)
             {
@@ -422,7 +449,25 @@ internal sealed class SberDiskFileSystem : FileSystemBase
     }
 
     public override int CanDelete(object fileNode, object fileDesc, string fileName)
-        => STATUS_NOT_SUPPORTED;
+    {
+        if (_readOnly)
+        {
+            return STATUS_MEDIA_WRITE_PROTECTED;
+        }
+
+        var handle = (FileHandle)fileNode;
+        if (handle.Node.IsDirectory)
+        {
+            return STATUS_NOT_SUPPORTED;
+        }
+
+        if (handle.Node.Item is null || handle.Node.Item.Id == 0)
+        {
+            return STATUS_ACCESS_DENIED;
+        }
+
+        return STATUS_SUCCESS;
+    }
 
     public override int Rename(
         object fileNode,

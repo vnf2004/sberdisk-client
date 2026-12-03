@@ -19,7 +19,7 @@ Windows-приложение монтирует шаринг-ссылки SberDi
 2. Трей: белый = все OK; красный = нет подключений или есть ошибка.
 3. Клик по трею → Settings.
 4. Add/Edit → probe API → Credential Manager + connections.json → mount.
-5. Explorer → WinFsp callbacks → `SberDiskShareClient` (list/read/upload).
+5. Explorer → WinFsp callbacks → `SberDiskShareClient` (list/read/upload/delete).
 
 ## Данные
 
@@ -31,6 +31,7 @@ Windows-приложение монтирует шаринг-ссылки SberDi
 
 - `ViewDownload` / без Upload → диск ReadOnly.
 - Writable share → создание/запись файла через upload API при закрытии файла.
+- Удаление файла → `POST https://apigw.sberdisk.ru/files/delete` body `{ fileIds }`, с `Shared-Link-Token` и при наличии `Authorization: Bearer` из `check-password`. Если JWT шары не авторизует delete (часто `ViewDownload`), сервер возвращает 401.
 
 ## Установка
 

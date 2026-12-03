@@ -77,6 +77,7 @@ sberdisk meta <share-url-or-token> [--password PWD]
 sberdisk ls   <share-url-or-token> [--password PWD] [--path /] [--json]
 sberdisk get  <share-url-or-token> <remote-name-or-id> [local-path] [--password PWD]
 sberdisk put  <share-url-or-token> <local-file> [--password PWD] [--path /]
+sberdisk rm   <share-url-or-token> <remote-name-or-id> [--password PWD] [--path /]
 ```
 
 Пароль: `--password` / `-p`, либо `SBERDISK_PASSWORD`, либо интерактивный ввод.
@@ -107,5 +108,5 @@ docs/              # архитектура
 ## Ограничения
 
 - Только share-ссылки (без полного логина в аккаунт)
-- Delete/rename/mkdir через Проводник пока не поддерживаются
+- Удаление файла (`sberdisk rm` / Проводник на RW-диске): `POST /files/delete`. На share-сессии без прав удаления API отвечает 401 (типично для `ViewDownload`); папки, rename и mkdir пока нет
 - Скачивание папки архивом не реализовано
