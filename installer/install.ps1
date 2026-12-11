@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 
 if (-not $AppSource) {
     $repoRoot = Split-Path -Parent $PSScriptRoot
-    $AppSource = Join-Path $repoRoot "SberDisk.App\bin\Release\net8.0-windows"
+    $AppSource = Join-Path $repoRoot "SberDisk.App\bin\Release\net11.0-windows"
 }
 
 if (-not (Test-Path (Join-Path $AppSource "SberDisk.Drive.exe"))) {

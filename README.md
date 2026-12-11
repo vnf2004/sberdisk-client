@@ -5,11 +5,11 @@
 - **SberDisk Drive** — Windows-приложение с треем и дисками (WinFsp)
 - **sberdisk** — CLI (`ls` / `get` / `put`)
 
-Стек: **C# / .NET 8**.
+Стек: **C# / .NET 11**.
 
 ## Требования
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (для сборки)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (для сборки)
 - [WinFsp **2.2+**](https://winfsp.dev/) (для букв дисков; ставится/обновляется инсталлятором; нужен тот же major.minor, что у `winfsp.net`)
 
 ## Сборка
@@ -28,8 +28,8 @@ dotnet test SberDisk.sln -c Release
 Артефакты:
 
 ```text
-SberDisk.App\bin\Release\net8.0-windows\SberDisk.Drive.exe
-SberDisk.Cli\bin\Release\net8.0-windows\sberdisk.exe
+SberDisk.App\bin\Release\net11.0-windows\SberDisk.Drive.exe
+SberDisk.Cli\bin\Release\net11.0-windows\sberdisk.exe
 ```
 
 ## SberDisk Drive (GUI)
@@ -37,7 +37,7 @@ SberDisk.Cli\bin\Release\net8.0-windows\sberdisk.exe
 ### Запуск
 
 ```powershell
-.\SberDisk.App\bin\Release\net8.0-windows\SberDisk.Drive.exe
+.\SberDisk.App\bin\Release\net11.0-windows\SberDisk.Drive.exe
 ```
 
 ### Возможности
@@ -67,7 +67,7 @@ powershell -ExecutionPolicy Bypass -File .\installer\install.ps1 -EnableAutostar
 ## CLI
 
 ```powershell
-.\SberDisk.Cli\bin\Release\net8.0-windows\sberdisk.exe --help
+.\SberDisk.Cli\bin\Release\net11.0-windows\sberdisk.exe --help
 ```
 
 ### Команды
@@ -87,7 +87,7 @@ sberdisk rm   <share-url-or-token> <remote-name-or-id> [--password PWD] [--path 
 ```powershell
 $share = "https://files.sberdisk.ru/s/TOKEN"
 $pwd = "пароль"
-$exe = ".\SberDisk.Cli\bin\Release\net8.0-windows\sberdisk.exe"
+$exe = ".\SberDisk.Cli\bin\Release\net11.0-windows\sberdisk.exe"
 
 & $exe ls $share -p $pwd
 & $exe get $share "file.txt" ".\tmp\" -p $pwd
